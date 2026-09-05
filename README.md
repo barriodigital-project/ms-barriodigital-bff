@@ -1,25 +1,22 @@
 # ms-barriodigital-bff
 
-Backend for Frontend (BFF) de la plataforma **BarrioDigital**, encargado de centralizar y adaptar la comunicación entre el frontend Angular y los microservicios internos.
+Backend for Frontend de la plataforma **BarrioDigital**.
 
 ## Descripción
 
-BarrioDigital es una plataforma para la gestión de trámites comunales y atención vecinal.
+Centraliza la comunicación entre Angular y los microservicios internos.
 
-Este componente funciona como capa de experiencia específica para el frontend Angular. Se encuentra detrás de AWS API Gateway y permite desacoplar al cliente de la estructura interna de microservicios.
-
-El BFF no debe contener la lógica principal del negocio.
+El BFF no contiene lógica principal de negocio ni posee una base de datos propia.
 
 ## Responsabilidades
 
-- Recibir solicitudes provenientes de AWS API Gateway.
-- Validar y propagar la identidad del usuario.
-- Aplicar autorización mediante Spring Security.
-- Consumir APIs internas de los microservicios.
-- Componer información proveniente de varios servicios.
-- Adaptar DTOs y respuestas a las necesidades del frontend.
-- Centralizar manejo de errores provenientes de servicios internos.
-- Evitar que Angular dependa directamente de los microservicios.
+- Recibir solicitudes desde AWS API Gateway.
+- Validar información de seguridad.
+- Propagar JWT.
+- Consumir APIs REST internas.
+- Adaptar respuestas para Angular.
+- Centralizar acceso desde el frontend.
+- Aplicar Resilience4j en llamadas críticas.
 
 ## Stack tecnológico
 
@@ -29,82 +26,53 @@ El BFF no debe contener la lógica principal del negocio.
 - Spring Web
 - Maven
 - REST / JSON
-- OAuth 2.0 / OpenID Connect
 - JWT
-- Resilience4j
 - Eureka Client
+- Resilience4j
 - Spring Boot Actuator
 - Docker
 
-## Arquitectura
-
-Flujo principal:
-
-```text
-Angular
-   ↓
-Amazon Cognito
-   ↓ JWT
-AWS API Gateway
-   ↓
-ms-barriodigital-bff
-   ↓
-Microservicios de dominio
-```
-
-## Microservicios consumidos
-
-El BFF podrá comunicarse con:
-
-- `ms-barriodigital-requests`
-- `ms-barriodigital-catalog`
-- `ms-barriodigital-crews`
-- `ms-barriodigital-audit`
-- `ms-barriodigital-report`
-
-Los servicios `notify` y `documents` funcionan principalmente mediante mensajería asíncrona y no requieren inicialmente exposición hacia el BFF.
-
-## Puerto local
+## Puerto
 
 ```text
 8080
 ```
 
-## API
-
-Las APIs públicas estarán versionadas bajo:
+## Arquitectura
 
 ```text
-/api/v1
+Angular
+   ↓
+AWS API Gateway
+   ↓
+BFF
+   ├── Requests
+   ├── Catalog
+   ├── Crews
+   ├── Audit
+   └── Report
 ```
 
-Ejemplos futuros:
+## Microservicios consumidos
 
-```http
-GET /api/v1/dashboard
-GET /api/v1/requests
-GET /api/v1/requests/{requestId}
-GET /api/v1/procedure-types
-GET /api/v1/crews
-GET /api/v1/audit/requests/{requestId}/timeline
-GET /api/v1/reports/kpis
+```text
+ms-barriodigital-requests
+ms-barriodigital-catalog
+ms-barriodigital-crews
+ms-barriodigital-audit
+ms-barriodigital-report
 ```
 
-Los endpoints definitivos serán establecidos mediante contrato OpenAPI antes de su implementación.
+El BFF no se comunica directamente con RabbitMQ ni Kafka.
 
 ## Seguridad
 
-La arquitectura considera:
-
-- Amazon Cognito como proveedor de identidad.
-- OAuth 2.0 / OpenID Connect.
+- Amazon Cognito.
 - JWT.
-- Autorización basada en roles (RBAC).
-- AWS API Gateway como punto único de entrada.
-- Spring Security en backend.
-- HTTPS/TLS para comunicaciones externas.
+- Spring Security.
+- RBAC.
 
-Roles iniciales:
+Roles:
 
 ```text
 ADMIN
@@ -113,56 +81,33 @@ CITIZEN
 AUDITOR
 ```
 
+## Persistencia
+
+```text
+Sin base de datos
+```
+
+## Service Discovery
+
+```text
+Eureka
+```
+
 ## Resiliencia
 
-Las llamadas a microservicios internos podrán utilizar Resilience4j para implementar:
+```text
+Resilience4j
+```
 
-- Circuit Breaker.
-- Timeout.
-- Retry cuando corresponda.
-- Fallback controlado.
+Se utilizará principalmente en llamadas REST entre el BFF y servicios internos.
 
 ## Observabilidad
 
-El servicio utilizará:
-
 - Spring Boot Actuator.
 - Health checks.
-- Logs estructurados.
+- Logs.
 - Métricas.
-- Integración futura con Amazon CloudWatch.
-- `traceId`.
-- `correlationId`.
-
-## Variables de entorno
-
-Ejemplo:
-
-```env
-SERVER_PORT=8080
-COGNITO_ISSUER_URI=
-EUREKA_SERVER_URL=
-REQUESTS_SERVICE_URL=
-CATALOG_SERVICE_URL=
-CREWS_SERVICE_URL=
-AUDIT_SERVICE_URL=
-REPORT_SERVICE_URL=
-```
-
-Los secretos no deben almacenarse dentro del repositorio.
-
-## Contratos
-
-Los contratos oficiales estarán disponibles en:
-
-```text
-barriodigital-contracts
-```
-
-Principalmente mediante:
-
-- OpenAPI 3.x.
-- JSON Schema cuando corresponda.
+- Amazon CloudWatch.
 
 ## Estructura esperada
 
@@ -175,61 +120,33 @@ src/
 │   │       ├── controller/
 │   │       ├── client/
 │   │       ├── dto/
-│   │       ├── exception/
 │   │       ├── security/
-│   │       └── service/
+│   │       ├── service/
+│   │       └── exception/
 │   └── resources/
 │       └── application.yml
 └── test/
 ```
 
-## Ejecución local
+## Contratos
 
-Cuando el proyecto Spring Boot sea generado:
+```text
+barriodigital-contracts/openapi/bff.openapi.yaml
+```
+
+## Ejecución
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-o:
-
-```bash
-mvn spring-boot:run
-```
-
 ## Docker
-
-El servicio será preparado para ejecución mediante Docker.
-
-Ejemplo futuro:
 
 ```bash
 docker build -t barriodigital/bff:1.0.0 .
 ```
 
-## CI/CD
-
-El repositorio utilizará GitHub Actions para:
-
-1. Compilación.
-2. Pruebas.
-3. Análisis de calidad.
-4. Análisis de vulnerabilidades.
-5. Construcción de imagen Docker.
-6. Publicación en Amazon ECR.
-7. Despliegue.
-
-Herramientas consideradas:
-
-- GitHub Actions
-- SonarQube
-- Snyk
-- Docker
-- Amazon ECR
-
 ## Estrategia Git
-
-Ramas principales:
 
 ```text
 main
@@ -238,12 +155,6 @@ feature/*
 fix/*
 ```
 
-Flujo:
-
-```text
-feature/* → develop → main
-```
-
 ## Estado
 
-🚧 Proyecto en etapa inicial de diseño y construcción.
+🚧 Proyecto en etapa inicial de diseño e implementación.
