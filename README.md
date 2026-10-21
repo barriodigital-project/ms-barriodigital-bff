@@ -65,6 +65,9 @@ El BFF no se comunica directamente con RabbitMQ ni Kafka.
 - Spring Security Resource Server valida JWT mediante el JWKS configurado.
 - `JwtRoleConverter` traduce los claims `cognito:groups` y `roles` a authorities
   `ROLE_*`; conserva también los scopes estándar.
+- Para crear solicitudes y consultar `/requests/me`, el BFF obtiene el `sub`
+  del JWT autenticado y lo envía al MS Requests en `X-Citizen-Id`. Este header es
+  interno y Requests no debe exponerse directamente.
 - Las rutas de requests propios (`/requests/me`) solo se exponen a `CITIZEN`.
 - La consulta de un trámite por ID se limita a `ADMIN` y `OPERATOR`, ya que la
   API interna aún no aplica autorización por pertenencia del ciudadano.

@@ -43,9 +43,10 @@ public class RequestsClient {
                 .body(new ParameterizedTypeReference<>() { }));
     }
 
-    public List<RequestResponse> findAllMine() {
+    public List<RequestResponse> findAllMine(String citizenId) {
         return executor.execute("requests", () -> restClient.get()
                 .uri("/api/v1/requests/me")
+                .header("X-Citizen-Id", citizenId)
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() { }));
     }
@@ -57,9 +58,10 @@ public class RequestsClient {
                 .body(RequestResponse.class));
     }
 
-    public RequestResponse create(CreateRequestRequest request) {
+    public RequestResponse create(CreateRequestRequest request, String citizenId) {
         return executor.execute("requests", () -> restClient.post()
                 .uri("/api/v1/requests")
+                .header("X-Citizen-Id", citizenId)
                 .body(request)
                 .retrieve()
                 .body(RequestResponse.class));

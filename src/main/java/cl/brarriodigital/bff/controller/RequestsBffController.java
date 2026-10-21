@@ -5,7 +5,9 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -42,8 +44,8 @@ public class RequestsBffController {
 
     @GetMapping("/me")
     @PreAuthorize("hasRole('CITIZEN')")
-    public List<RequestResponse> findMine() {
-        return requestsService.findMine();
+    public List<RequestResponse> findMine(@AuthenticationPrincipal Jwt jwt) {
+        return requestsService.findMine(jwt.getSubject());
     }
 
     @GetMapping("/{id}")
@@ -54,8 +56,11 @@ public class RequestsBffController {
 
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")
-    public ResponseEntity<RequestResponse> create(@Valid @RequestBody CreateRequestRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(requestsService.create(request));
+    public ResponseEntity<RequestResponse> create(
+            @Valid @RequestBody CreateRequestRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(requestsService.create(request, jwt.getSubject()));
     }
 
     @PatchMapping("/{id}/status")

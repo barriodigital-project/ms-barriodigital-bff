@@ -1,6 +1,7 @@
 package cl.brarriodigital.bff;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,7 +15,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import cl.brarriodigital.bff.dto.response.KpiResponse;
+import cl.brarriodigital.bff.service.RequestsBffService;
 import cl.brarriodigital.bff.service.ReportBffService;
+import java.util.List;
 
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
@@ -30,6 +33,9 @@ class BffSecurityIntegrationTest {
 
     @MockitoBean
     private ReportBffService reportService;
+
+    @MockitoBean
+    private RequestsBffService requestsService;
 
     @Test
     void rejectsRequestsWithoutAuthentication() throws Exception {
@@ -52,5 +58,18 @@ class BffSecurityIntegrationTest {
         mockMvc.perform(get("/api/v1/reports/kpis")
                         .with(jwt().authorities(() -> "ROLE_CITIZEN")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void forwardsAuthenticatedCitizenSubjectToMyRequestsService() throws Exception {
+        when(requestsService.findMine("citizen-sub")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/requests/me")
+                        .with(jwt()
+                                .jwt(token -> token.subject("citizen-sub"))
+                                .authorities(() -> "ROLE_CITIZEN")))
+                .andExpect(status().isOk());
+
+        verify(requestsService).findMine("citizen-sub");
     }
 }

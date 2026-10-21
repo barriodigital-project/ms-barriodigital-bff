@@ -22,16 +22,16 @@ public class RequestsBffService {
         return requestsClient.findAll(status == null ? null : status.name(), procedureTypeId);
     }
 
-    public List<RequestResponse> findMine() {
-        return requestsClient.findAllMine();
+    public List<RequestResponse> findMine(String citizenId) {
+        return requestsClient.findAllMine(citizenId);
     }
 
     public RequestResponse findById(UUID id) {
         return requestsClient.findById(id);
     }
 
-    public RequestResponse create(CreateRequestRequest request) {
-        return requestsClient.create(request);
+    public RequestResponse create(CreateRequestRequest request, String citizenId) {
+        return requestsClient.create(request, citizenId);
     }
 
     public RequestResponse updateStatus(UUID id, UpdateRequestStatusRequest request) {
