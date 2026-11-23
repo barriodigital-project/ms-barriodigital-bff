@@ -1,185 +1,93 @@
 # ms-barriodigital-bff
 
-Backend for Frontend de la plataforma **BarrioDigital**.
-
-## Descripción
-
-Centraliza la comunicación entre Angular y los microservicios internos usando `RestClient`.
-
-El BFF no contiene lógica principal de negocio ni posee una base de datos propia.
+Backend for Frontend de BarrioDigital. Es la fachada HTTP para la aplicación
+web y mantiene la autenticación y autorización fuera de los microservicios de
+dominio. No contiene persistencia propia ni lógica central del trámite.
 
 ## Responsabilidades
 
-- Recibir solicitudes desde AWS API Gateway.
-- Validar información de seguridad.
-- Propagar el JWT validado a los servicios internos.
-- Consumir APIs REST internas.
-- Adaptar respuestas para Angular.
-- Centralizar acceso desde el frontend.
-- Aplicar Resilience4j en llamadas críticas.
+- Validar JWT como OAuth2 Resource Server mediante `JWT_JWK_SET_URI`.
+- Convertir scopes y claims `cognito:groups`/`roles` a authorities `ROLE_*`.
+- Aplicar roles por operación.
+- Propagar el bearer token a los servicios downstream.
+- Propagar el `sub` del JWT a Requests mediante `X-Citizen-Id` en las rutas
+  ciudadanas.
+- Adaptar las respuestas REST y aplicar Circuit Breakers por dependencia.
 
-## Stack tecnológico
+El uso de Cognito y API Gateway es una integración cloud prevista; esta
+aplicación valida el JWT recibido, pero no crea tokens ni configura AWS.
 
-- Java
-- Spring Boot
-- Spring Security
-- Spring MVC y `RestClient`
-- Maven
-- REST / JSON
-- JWT
-- Eureka Client
-- Resilience4j
-- Spring Boot Actuator
-- Docker
-
-## Puerto
+## Dependencias
 
 ```text
-8080
+Browser → BFF → Requests, Catalog, Crews, Report
+                    │
+                    └── Requests → Catalog
+
+Eureka resuelve request-ms, catalog-ms, crews-ms y report-ms.
 ```
 
-## Arquitectura
+El BFF no depende de Audit/Notify y no consume RabbitMQ, Kafka ni SQS.
 
-```text
-controller -> service -> client -> RestClient -> microservicio
-```
+## Rutas y autorización
 
-Cada cliente usa un CircuitBreaker independiente de Resilience4j. Los nombres
-`request-ms`, `catalog-ms`, `crews-ms`, `audit-ms` y `report-ms` se resuelven
-mediante Eureka.
+Todas las rutas `/api/v1` requieren JWT. `/actuator/health` es público.
 
-## Microservicios consumidos
-
-```text
-ms-barriodigital-requests
-ms-barriodigital-catalog
-ms-barriodigital-crews
-ms-barriodigital-audit
-ms-barriodigital-report
-```
-
-El BFF no se comunica directamente con RabbitMQ ni Kafka.
-
-## Seguridad
-
-- Spring Security Resource Server valida JWT mediante el JWKS configurado.
-- `JwtRoleConverter` traduce los claims `cognito:groups` y `roles` a authorities
-  `ROLE_*`; conserva también los scopes estándar.
-- Para crear solicitudes y consultar `/requests/me`, el BFF obtiene el `sub`
-  del JWT autenticado y lo envía al MS Requests en `X-Citizen-Id`. Este header es
-  interno y Requests no debe exponerse directamente.
-- Las rutas de requests propios (`/requests/me`) solo se exponen a `CITIZEN`.
-- La consulta de un trámite por ID se limita a `ADMIN` y `OPERATOR`, ya que la
-  API interna aún no aplica autorización por pertenencia del ciudadano.
-
-Roles:
-
-```text
-ADMIN
-OPERATOR
-CITIZEN
-AUDITOR
-```
-
-## Endpoints principales
-
-Todos usan el prefijo `/api/v1` y requieren JWT:
-
-| Recurso | Roles |
-| --- | --- |
-| `/requests`, `/requests/{id}`, cambio de estado | `ADMIN`, `OPERATOR` |
-| Crear solicitud y `/requests/me` | `CITIZEN` |
-| `/procedure-types` y disponibilidad (lectura) | `ADMIN`, `OPERATOR`, `CITIZEN` |
-| Crear/actualizar tipo de trámite o cupo | `ADMIN` |
-| `/crews` y asignaciones (lectura) | `ADMIN`, `OPERATOR` |
+| Rutas | Roles |
+|---|---|
+| `GET /requests`, `GET /requests/{id}`, `PATCH /requests/{id}/status` | `ADMIN`, `OPERATOR` |
+| `GET /requests/me`, `POST /requests` | `CITIZEN` |
+| Lecturas de `/procedure-types` y disponibilidad | `ADMIN`, `OPERATOR`, `CITIZEN` |
+| Crear/actualizar tipos y modificar cupos | `ADMIN` |
+| Lecturas de `/crews` y `/crew-assignments` | `ADMIN`, `OPERATOR` |
 | Crear cuadrilla | `ADMIN` |
 | Crear asignación | `ADMIN`, `OPERATOR` |
-| Timeline de auditoría | `ADMIN`, `AUDITOR` |
-| Reportes | `ADMIN` |
+| `/reports/**` | `ADMIN` |
 
-El detalle de rutas, payloads y respuestas está en el contrato OpenAPI
-`barriodigital-contracts/openapi/bff.openapi.yaml`.
+El BFF no expone DELETE de Requests ni Catalog. El detalle de rutas, esquemas
+y códigos HTTP está en
+[`bff.openapi.yaml`](../barriodigital-contracts/openapi/bff.openapi.yaml).
 
-## Persistencia
+## Configuración
 
-```text
-Sin base de datos
+| Variable | Propósito | Predeterminado |
+|---|---|---|
+| `EUREKA_SERVER_URL` | Registro Eureka | `http://localhost:8761/eureka/` |
+| `REQUESTS_SERVICE_URL` | ID/URI lógico de Requests | `http://request-ms` |
+| `CATALOG_SERVICE_URL` | ID/URI lógico de Catalog | `http://catalog-ms` |
+| `CREWS_SERVICE_URL` | ID/URI lógico de Crews | `http://crews-ms` |
+| `REPORT_SERVICE_URL` | ID/URI lógico de Report | `http://report-ms` |
+| `JWT_JWK_SET_URI` | JWKS de validación JWT | URL local solo para desarrollo |
+| `CORS_ALLOWED_ORIGINS` | Orígenes web permitidos | `http://localhost:4200` |
+
+Con balanceo Eureka, las URLs de servicios deben apuntar a sus nombres
+registrados, no a `localhost`. Para el entorno Docker se usan los valores
+definidos en [`compose.yaml`](../barriodigital-infra/compose.yaml).
+
+Los Circuit Breakers tienen instancias independientes para Requests, Catalog,
+Crews y Report. El BFF responde 503 ante dependencia no disponible/circuito
+abierto y 502 ante respuestas 5xx de un servicio downstream.
+
+## Ejecución y pruebas
+
+Desde PowerShell en este directorio:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+.\mvnw.cmd clean verify
 ```
 
-## Service Discovery
+La ejecución requiere Eureka y los servicios que se consulten. El workspace
+completo se levanta con
+[`compose-up.ps1`](../barriodigital-infra/scripts/compose-up.ps1). Las pruebas
+de seguridad cubren solicitud no autenticada, rol no permitido, acceso ADMIN
+y propagación del sujeto ciudadano.
 
-El BFF y los microservicios que consume deben estar registrados en Eureka.
-Por defecto, el servidor Eureka es `http://localhost:8761/eureka/`.
+## Puerto y salud
 
-## Resiliencia
+- HTTP: `8080`
+- Actuator: `/actuator/health`, `/actuator/info`, `/actuator/metrics`
 
-```text
-Resilience4j
-```
-
-Se utilizará principalmente en llamadas REST entre el BFF y servicios internos.
-Circuitos separados se configuran para Requests, Catalog, Crews, Audit y Report.
-Un circuito abierto o dependencia inaccesible responde `503`; un error 5xx de
-un servicio responde `502`.
-
-## Observabilidad
-
-- Spring Boot Actuator.
-- Health checks.
-- Logs.
-- Métricas.
-- Amazon CloudWatch.
-
-## Estructura esperada
-
-```text
-src/
-├── main/
-│   ├── java/
-│   │       └── cl/brarriodigital/bff/
-│   │       ├── config/
-│   │       ├── controller/
-│   │       ├── client/
-│   │       ├── dto/
-│   │       ├── security/
-│   │       ├── service/
-│   │       └── exception/
-│   └── resources/
-│       └── application.properties
-└── test/
-```
-
-## Ejecución
-
-Configura `JWT_JWK_SET_URI` con el JWKS del User Pool de Cognito y asegúrate de
-tener Eureka disponible y los MS registrados. Para ejecución local se pueden
-sobrescribir los IDs de servicio con `REQUESTS_SERVICE_URL`,
-`CATALOG_SERVICE_URL`, `CREWS_SERVICE_URL`, `AUDIT_SERVICE_URL` y
-`REPORT_SERVICE_URL`; con balanceo Eureka, esos valores deben referirse a
-servicios registrados en Eureka.
-
-```bash
-./mvnw.cmd spring-boot:run
-```
-
-`EUREKA_SERVER_URL` cambia la URL del registro. `CORS_ALLOWED_ORIGINS` acepta
-orígenes separados por coma; por defecto permite `http://localhost:4200`.
-
-## Docker
-
-```bash
-docker build -t barriodigital/bff:1.0.0 .
-```
-
-## Estrategia Git
-
-```text
-main
-develop
-feature/*
-fix/*
-```
-
-## Estado
-
-🚧 Proyecto en etapa inicial de diseño e implementación.
+La imagen Docker utiliza Java 21 JRE y usuario no root. Las instrucciones
+locales y de despliegue están en
+[`README de infraestructura`](../barriodigital-infra/README.md).
