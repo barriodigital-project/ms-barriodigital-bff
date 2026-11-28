@@ -29,6 +29,7 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
+          cache-dependency-path: pom.xml
 
       - name: Build and test
         run: mvn -B clean verify
