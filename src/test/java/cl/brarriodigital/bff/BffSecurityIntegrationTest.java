@@ -2,9 +2,14 @@ package cl.brarriodigital.bff;
 
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +22,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import cl.brarriodigital.bff.dto.response.KpiResponse;
 import cl.brarriodigital.bff.service.RequestsBffService;
 import cl.brarriodigital.bff.service.ReportBffService;
-import java.util.List;
 
 @SpringBootTest(properties = {
         "eureka.client.enabled=false",
@@ -71,5 +75,34 @@ class BffSecurityIntegrationTest {
                 .andExpect(status().isOk());
 
         verify(requestsService).findMine("citizen-sub");
+    }
+
+    @Test
+    void rejectsRequestFieldsExceedingRequestsLimits() throws Exception {
+        String procedureTypeId = UUID.randomUUID().toString();
+        String tooLongDescription = "x".repeat(2001);
+        String tooLongAddress = "x".repeat(501);
+
+        mockMvc.perform(post("/api/v1/requests")
+                        .with(jwt()
+                                .jwt(token -> token.subject("citizen-sub"))
+                                .authorities(() -> "ROLE_CITIZEN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"procedureTypeId":"%s","description":"%s","address":"Address"}
+                                """.formatted(procedureTypeId, tooLongDescription)))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/requests")
+                        .with(jwt()
+                                .jwt(token -> token.subject("citizen-sub"))
+                                .authorities(() -> "ROLE_CITIZEN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"procedureTypeId":"%s","description":"Description","address":"%s"}
+                                """.formatted(procedureTypeId, tooLongAddress)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(requestsService);
     }
 }
