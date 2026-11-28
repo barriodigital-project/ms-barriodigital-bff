@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -20,7 +19,7 @@ public class RequestsClient {
     private final DownstreamCallExecutor executor;
 
     public RequestsClient(
-            @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder builder,
+            RestClient.Builder builder,
             DownstreamCallExecutor executor,
             @Value("${app.services.requests.base-url}") String baseUrl) {
         this.restClient = builder.clone().baseUrl(baseUrl).build();
