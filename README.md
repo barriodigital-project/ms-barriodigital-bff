@@ -6,7 +6,8 @@ dominio. No contiene persistencia propia ni lógica central del trámite.
 
 ## Responsabilidades
 
-- Validar JWT como OAuth2 Resource Server mediante `JWT_JWK_SET_URI`.
+- Validar firma JWT mediante `JWT_JWK_SET_URI`, issuer, expiración,
+  `token_use=access` y `client_id` del app client.
 - Convertir scopes y claims `cognito:groups`/`roles` a authorities `ROLE_*`.
 - Aplicar roles por operación.
 - Propagar el bearer token a los servicios downstream.
@@ -14,8 +15,9 @@ dominio. No contiene persistencia propia ni lógica central del trámite.
   ciudadanas.
 - Adaptar las respuestas REST y aplicar Circuit Breakers por dependencia.
 
-El uso de Cognito y API Gateway es una integración cloud prevista; esta
-aplicación valida el JWT recibido, pero no crea tokens ni configura AWS.
+Cognito emite los access tokens que valida el BFF. Los grupos `ADMIN`,
+`OPERATOR` y `CITIZEN` se convierten en los roles Spring correspondientes.
+El BFF no crea tokens ni configura recursos de AWS.
 
 ## Dependencias
 
@@ -58,6 +60,8 @@ y códigos HTTP está en
 | `CREWS_SERVICE_URL` | ID/URI lógico de Crews | `http://crews-ms` |
 | `REPORT_SERVICE_URL` | ID/URI lógico de Report | `http://report-ms` |
 | `JWT_JWK_SET_URI` | JWKS de validación JWT | URL local solo para desarrollo |
+| `JWT_ISSUER_URI` | Issuer permitido en el claim `iss` | `http://localhost:8089` en local |
+| `JWT_CLIENT_ID` | App client permitido en access tokens | `local-test-client` en local |
 | `CORS_ALLOWED_ORIGINS` | Orígenes web permitidos | `http://localhost:4200` |
 
 Con balanceo Eureka, las URLs de servicios deben apuntar a sus nombres

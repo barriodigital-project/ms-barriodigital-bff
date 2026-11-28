@@ -13,6 +13,18 @@ class JwtRoleConverterTest {
     private final JwtRoleConverter converter = new JwtRoleConverter();
 
     @Test
+    void mapsCognitoGroupsToSpringRoles() {
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .claim("cognito:groups", List.of("ADMIN", "OPERATOR", "CITIZEN"))
+                .build();
+
+        assertThat(converter.convert(jwt))
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_OPERATOR", "ROLE_CITIZEN");
+    }
+
+    @Test
     void convertsCognitoGroupsAndRolesToSpringRoles() {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
