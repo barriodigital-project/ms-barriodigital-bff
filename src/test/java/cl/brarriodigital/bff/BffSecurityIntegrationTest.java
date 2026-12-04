@@ -4,6 +4,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import cl.brarriodigital.bff.dto.response.KpiResponse;
+import cl.brarriodigital.bff.service.CatalogBffService;
 import cl.brarriodigital.bff.service.RequestsBffService;
 import cl.brarriodigital.bff.service.ReportBffService;
 
@@ -40,6 +42,9 @@ class BffSecurityIntegrationTest {
 
     @MockitoBean
     private RequestsBffService requestsService;
+
+    @MockitoBean
+    private CatalogBffService catalogService;
 
     @Test
     void rejectsRequestsWithoutAuthentication() throws Exception {
@@ -62,6 +67,26 @@ class BffSecurityIntegrationTest {
         mockMvc.perform(get("/api/v1/reports/kpis")
                         .with(jwt().authorities(() -> "ROLE_CITIZEN")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void permitsAdminToDeleteProcedureType() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/v1/procedure-types/{id}", id)
+                        .with(jwt().authorities(() -> "ROLE_ADMIN")))
+                .andExpect(status().isNoContent());
+
+        verify(catalogService).delete(id);
+    }
+
+    @Test
+    void forbidsCitizenFromDeletingProcedureType() throws Exception {
+        mockMvc.perform(delete("/api/v1/procedure-types/{id}", UUID.randomUUID())
+                        .with(jwt().authorities(() -> "ROLE_CITIZEN")))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(catalogService);
     }
 
     @Test

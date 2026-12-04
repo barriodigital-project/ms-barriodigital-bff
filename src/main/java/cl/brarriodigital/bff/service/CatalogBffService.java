@@ -42,4 +42,8 @@ public class CatalogBffService {
     public ProcedureTypeResponse updateQuota(UUID id, UpdateQuotaRequest request) {
         return catalogClient.updateQuota(id, request);
     }
+
+    public void delete(UUID id) {
+        catalogClient.delete(id);
+    }
 }

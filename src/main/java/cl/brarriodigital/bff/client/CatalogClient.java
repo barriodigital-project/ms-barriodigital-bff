@@ -72,4 +72,11 @@ public class CatalogClient {
                 .retrieve()
                 .body(ProcedureTypeResponse.class));
     }
+
+    public void delete(UUID id) {
+        executor.execute("catalog", () -> restClient.delete()
+                .uri("/api/v1/procedure-types/{id}", id)
+                .retrieve()
+                .toBodilessEntity());
+    }
 }
